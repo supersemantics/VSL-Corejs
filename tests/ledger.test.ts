@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -383,6 +383,54 @@ describe("VerbaLedger.issueCertificate", () => {
     expect(cert!.auditReport.allPassed).toBe(true);
     expect(cert!.certificateHash).toHaveLength(64);
     expect(cert!.toString()).toContain("does not guarantee no Inadmissible State");
+  });
+});
+
+describe("VerbaLedger.issueCertificate on a tampered ledger", () => {
+  let dir: string;
+  let filePath: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "vsl-corejs-cert-"));
+    filePath = join(dir, "ledger.jsonl");
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("returns null when an entry was deleted from the middle", async () => {
+    const ledger = new VerbaLedger(new JsonlLedgerStore(filePath));
+    await ledger.writeMonitor("sys-1", false);
+    await ledger.write(LedgerEntryType.TERMINAL, "sys-1", { payload: {} });
+    await ledger.writeMonitor("sys-1", false);
+
+    // Deleting the unresolved TERMINAL entry makes the five audit checks pass.
+    const lines = readFileSync(filePath, "utf-8").split("\n").filter((l) => l.length > 0);
+    writeFileSync(filePath, [lines[0], lines[2]].join("\n") + "\n", "utf-8");
+
+    expect((await ledger.audit()).allPassed).toBe(true);
+    expect(await ledger.verifyIntegrity()).toBe(false);
+    expect(await ledger.issueCertificate()).toBeNull();
+  });
+
+  it("returns null when an entry was edited in place", async () => {
+    const ledger = new VerbaLedger(new JsonlLedgerStore(filePath));
+    await ledger.writeMonitor("sys-1", false);
+    await ledger.writeMonitor("sys-1", true); // no PRE_NODE follows
+    await ledger.writeMonitor("sys-1", false);
+    expect(await ledger.issueCertificate()).toBeNull();
+
+    // Rewriting the drift flag in place keeps every entry and makes the audit pass.
+    const lines = readFileSync(filePath, "utf-8").split("\n").filter((l) => l.length > 0);
+    const row = JSON.parse(lines[1]!);
+    row.payload.drift_detected = false;
+    lines[1] = JSON.stringify(row);
+    writeFileSync(filePath, lines.join("\n") + "\n", "utf-8");
+
+    expect((await ledger.audit()).allPassed).toBe(true);
+    expect(await ledger.verifyIntegrity()).toBe(false);
+    expect(await ledger.issueCertificate()).toBeNull();
   });
 });
 

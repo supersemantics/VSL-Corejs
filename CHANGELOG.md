@@ -2,6 +2,15 @@
 
 What changed in each release, and why. Newest first. This package is the TypeScript port of [vsl-core](https://github.com/supersemantics/VSL-Core); releases track its rules, and the same assurance rules version means the same decisions in both.
 
+## 0.3.1 (unreleased): no certificate for a broken hash chain
+
+**Before:** `issueCertificate()` ran the five audit checks but not `verifyIntegrity()`. Deleting or
+editing a failing entry in the middle of a ledger broke the chain and still produced a certificate.
+
+**After:** it returns `null` when the chain does not verify. Removing entries from the end leaves a
+valid chain, so that still needs an external checkpoint (`currentCheckpoint()`). Port of vsl-core's
+fix ([VSL-Core#14](https://github.com/supersemantics/VSL-Core/pull/14)).
+
 ## 0.3.0 (2026-11-27, tag `v0.3.0`): vsl-core 0.4's rules, no F2 claims
 
 **Before:** `PreNode`, `Invariant` and `AllowedState` required an `assuranceBasis` declaring F1/F2,
