@@ -1014,8 +1014,11 @@ export class VerbaLedger {
     return new LedgerAuditReport(checksPassed, checksFailed, violations);
   }
 
-  /** Returns a VerbaCertificate only if the audit fully passes; never fabricates a certificate for a failed audit. */
+  /** Returns a VerbaCertificate only if the hash chain verifies and the audit fully passes; never fabricates a certificate otherwise. */
   async issueCertificate(maxMonitorGapSeconds?: number): Promise<VerbaCertificate | null> {
+    // audit() alone does not check the hash chain: deleting or editing the
+    // entry that fails a check would otherwise turn a refusal into a certificate.
+    if (!(await this.verifyIntegrity())) return null;
     const entries: LedgerEntry[] = [];
     for await (const entry of this.store.allEntries()) {
       entries.push(entry);
