@@ -2,7 +2,7 @@
 
 What changed in each release, and why. Newest first. This package is the TypeScript port of [vsl-core](https://github.com/supersemantics/VSL-Core); releases track its rules, and the same assurance rules version means the same decisions in both.
 
-## 0.3.1 (unreleased): no certificate for a broken hash chain
+## 0.3.1 (2026-12-18, tag `v0.3.1`): no certificate for a broken hash chain
 
 **Before:** `issueCertificate()` ran the five audit checks but not `verifyIntegrity()`. Deleting or
 editing a failing entry in the middle of a ledger broke the chain and still produced a certificate.
